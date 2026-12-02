@@ -1,140 +1,135 @@
 import { CONFIG } from './config.js';
-import { rotateRing, shuffleRing, checkAndScoreSpokes } from './rings.js';
+import { rotateRing, shuffleRing } from './rings.js';
 import { playClickSound, setMuted, getMuted } from './audio.js';
 
 export function setupInput(state, rng, callbacks) {
-  let isDragging = false;
-  let dragRing = 0;
-  let startAngle = 0;
-  let initialOffset = 0;
+    let isDragging = false;
+    let dragRingIndex = -1;
+    let lastAngle = 0;
 
-  const canvas = document.getElementById('gameCanvas');
-
-  function getAngle(x, y) {
-    const dx = x - CONFIG.centerX;
-    const dy = y - CONFIG.centerY;
-    return Math.atan2(dy, dx);
-  }
-
-  window.addEventListener('keydown', (e) => {
-    if (e.code === 'KeyM') {
-      setMuted(!getMuted());
-      playClickSound();
-      return;
+    function getAngleFromCenter(x, y) {
+        return Math.atan2(y - CONFIG.centerY, x - CONFIG.centerX);
     }
 
-    if (!state.started) {
-      if (e.code === 'Enter' || e.code === 'Space') {
-        state.started = true;
-        playClickSound();
-        if (callbacks.onStart) callbacks.onStart();
-      }
-      return;
-    }
-
-    if (state.gameOver) {
-      if (e.code === 'Enter' || e.code === 'Space') {
-        if (callbacks.onRestart) callbacks.onRestart();
-        playClickSound();
-      }
-      return;
-    }
-
-    if (e.code === 'KeyP') {
-      state.paused = !state.paused;
-      playClickSound();
-      return;
-    }
-
-    if (state.paused) return;
-
-    if (e.code === 'ArrowUp' || e.code === 'BracketLeft') {
-      state.activeRing = (state.activeRing - 1 + 3) % 3;
-      playClickSound();
-    } else if (e.code === 'ArrowDown' || e.code === 'BracketRight') {
-      state.activeRing = (state.activeRing + 1) % 3;
-      playClickSound();
-    } else if (e.code === 'ArrowLeft' || e.code === 'KeyQ') {
-      rotateRing(state, state.activeRing, -1, rng);
-      playClickSound();
-    } else if (e.code === 'ArrowRight' || e.code === 'KeyE') {
-      rotateRing(state, state.activeRing, 1, rng);
-      playClickSound();
-    } else if (e.code === 'Space') {
-      shuffleRing(state, state.activeRing, rng);
-      playClickSound();
-    } else if (['Digit1', 'Digit2', 'Digit3'].includes(e.code)) {
-      const ringIdx = parseInt(e.code[5]) - 1;
-      state.activeRing = ringIdx;
-      playClickSound();
-    }
-  });
-
-  if (canvas) {
-    canvas.addEventListener('mousedown', (e) => {
-      const rect = canvas.getBoundingClientRect();
-      const x = (e.clientX - rect.left) * (CONFIG.width / rect.width);
-      const y = (e.clientY - rect.top) * (CONFIG.height / rect.height);
-
-      const dx = x - CONFIG.centerX;
-      const dy = y - CONFIG.centerY;
-      const dist = Math.sqrt(dx * dx + dy * dy);
-
-      let clickedRing = -1;
-      for (let i = 0; i < CONFIG.ringRadii.length; i++) {
-        if (Math.abs(dist - CONFIG.ringRadii[i]) < CONFIG.tileRadius * 1.5) {
-          clickedRing = i;
-          break;
+    function getRingFromRadius(r) {
+        // ringRadii: [120, 175, 230]
+        // tileRadius: 22
+        for (let i = 0; i < CONFIG.ringRadii.length; i++) {
+            const radius = CONFIG.ringRadii[i];
+            if (Math.abs(r - radius) <= CONFIG.tileRadius + 15) {
+                return i;
+            }
         }
-      }
+        return -1;
+    }
 
-      if (!state.started) {
-        state.started = true;
-        playClickSound();
-        if (callbacks.onStart) callbacks.onStart();
-        return;
-      }
+    window.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+            e.preventDefault();
+            if (!state.started || state.gameOver) {
+                if (callbacks && callbacks.onRestart) callbacks.onRestart();
+            }
+            playClickSound();
+            return;
+        }
 
-      if (state.gameOver) {
-        if (callbacks.onRestart) callbacks.onRestart();
-        playClickSound();
-        return;
-      }
+        if (e.key.toLowerCase() === 'p') {
+            e.preventDefault();
+            if (state.started && !state.gameOver) {
+                state.paused = !state.paused;
+                playClickSound();
+            }
+            return;
+        }
 
-      if (clickedRing !== -1) {
-        state.activeRing = clickedRing;
-        isDragging = true;
-        dragRing = clickedRing;
-        startAngle = getAngle(x, y);
-        initialOffset = state.offsets[dragRing];
-        playClickSound();
-      }
+        if (e.key.toLowerCase() === 'm') {
+            e.preventDefault();
+            setMuted(!getMuted());
+            return;
+        }
+
+        if (!state.started || state.gameOver || state.paused) return;
+
+        // Ring selection: Up/Down or W/S
+        if (e.key === 'ArrowUp' || e.key.toLowerCase() === 'w') {
+            e.preventDefault();
+            state.activeRing = (state.activeRing - 1 + 3) % 3;
+            playClickSound();
+        } else if (e.key === 'ArrowDown' || e.key.toLowerCase() === 's') {
+            e.preventDefault();
+            state.activeRing = (state.activeRing + 1) % 3;
+            playClickSound();
+        }
+
+        // Ring rotation: Left/Right, A/D, Q/E
+        else if (e.key === 'ArrowLeft' || e.key.toLowerCase() === 'a' || e.key.toLowerCase() === 'q') {
+            e.preventDefault();
+            rotateRing(state, state.activeRing, -1, rng);
+            playClickSound();
+        } else if (e.key === 'ArrowRight' || e.key.toLowerCase() === 'd' || e.key.toLowerCase() === 'e') {
+            e.preventDefault();
+            rotateRing(state, state.activeRing, 1, rng);
+            playClickSound();
+        }
+
+        // Shuffle: Space
+        else if (e.code === 'Space') {
+            e.preventDefault();
+            shuffleRing(state, state.activeRing, rng);
+            playClickSound();
+        }
     });
 
-    window.addEventListener('mousemove', (e) => {
-      if (!isDragging || state.paused || !state.started || state.gameOver) return;
+    const canvas = document.getElementById('gameCanvas');
+    if (canvas) {
+        canvas.addEventListener('mousedown', (e) => {
+            const rect = canvas.getBoundingClientRect();
+            const x = e.clientX - rect.left;
+            const y = e.clientY - rect.top;
 
-      const rect = canvas.getBoundingClientRect();
-      const x = (e.clientX - rect.left) * (CONFIG.width / rect.width);
-      const y = (e.clientY - rect.top) * (CONFIG.height / rect.height);
+            if (!state.started || state.gameOver) {
+                if (callbacks && callbacks.onRestart) callbacks.onRestart();
+                playClickSound();
+                return;
+            }
 
-      const currentAngle = getAngle(x, y);
-      const diffAngle = currentAngle - startAngle;
-      const sectorAngle = (Math.PI * 2) / CONFIG.spokes;
-      const steps = Math.round(diffAngle / sectorAngle);
+            const dx = x - CONFIG.centerX;
+            const dy = y - CONFIG.centerY;
+            const dist = Math.sqrt(dx * dx + dy * dy);
 
-      const newOffset = (initialOffset - steps + CONFIG.spokes * 100) % CONFIG.spokes;
-      if (newOffset !== state.offsets[dragRing]) {
-        state.offsets[dragRing] = newOffset;
-        checkAndScoreSpokes(state, rng);
-      }
-    });
+            const clickedRing = getRingFromRadius(dist);
+            if (clickedRing !== -1) {
+                state.activeRing = clickedRing;
+                isDragging = true;
+                dragRingIndex = clickedRing;
+                lastAngle = getAngleFromCenter(x, y);
+                playClickSound();
+            }
+        });
 
-    window.addEventListener('mouseup', () => {
-      if (isDragging) {
-        isDragging = false;
-        checkAndScoreSpokes(state, rng);
-      }
-    });
-  }
+        window.addEventListener('mousemove', (e) => {
+            if (!isDragging || dragRingIndex === -1 || !state.started || state.gameOver || state.paused) return;
+            const rect = canvas.getBoundingClientRect();
+            const x = e.clientX - rect.left;
+            const y = e.clientY - rect.top;
+
+            const currentAngle = getAngleFromCenter(x, y);
+            const deltaAngle = currentAngle - lastAngle;
+            const threshold = (Math.PI * 2) / CONFIG.spokes;
+
+            if (Math.abs(deltaAngle) >= threshold * 0.6) {
+                const steps = Math.round(deltaAngle / threshold);
+                if (steps !== 0) {
+                    rotateRing(state, dragRingIndex, steps, rng);
+                    lastAngle = currentAngle;
+                    playClickSound();
+                }
+            }
+        });
+
+        window.addEventListener('mouseup', () => {
+            isDragging = false;
+            dragRingIndex = -1;
+        });
+    }
 }

@@ -1,311 +1,333 @@
 import { CONFIG } from './config.js';
-import { getSpokeLetters } from './rings.js';
 import { isWord } from './words.js';
 
 export function renderGame(ctx, state) {
-  // Clear & background gradient
-  const bgGrad = ctx.createLinearGradient(0, 0, 0, CONFIG.height);
-  bgGrad.addColorStop(0, CONFIG.colors.bgSkyStart);
-  bgGrad.addColorStop(1, CONFIG.colors.bgSkyEnd);
-  ctx.fillStyle = bgGrad;
-  ctx.fillRect(0, 0, CONFIG.width, CONFIG.height);
+    const width = CONFIG.width;
+    const height = CONFIG.height;
 
-  // Draw spokes
-  for (let i = 0; i < CONFIG.spokes; i++) {
-    const angle = (i * Math.PI * 2) / CONFIG.spokes - Math.PI / 2;
-    const x2 = CONFIG.centerX + Math.cos(angle) * (CONFIG.ringRadii[2] + CONFIG.tileRadius);
-    const y2 = CONFIG.centerY + Math.sin(angle) * (CONFIG.ringRadii[2] + CONFIG.tileRadius);
+    // 1. Background gradient
+    const bgGrad = ctx.createLinearGradient(0, 0, 0, height);
+    bgGrad.addColorStop(0, "#0d0f18");
+    bgGrad.addColorStop(1, "#1a1829");
+    ctx.fillStyle = bgGrad;
+    ctx.fillRect(0, 0, width, height);
 
-    const word = getSpokeLetters(state, i);
-    const valid = isWord(word);
-
-    ctx.beginPath();
-    ctx.moveTo(CONFIG.centerX, CONFIG.centerY);
-    ctx.lineTo(x2, y2);
-    ctx.strokeStyle = (valid && state.started) ? CONFIG.colors.spokeActive : CONFIG.colors.spokeLine;
-    ctx.lineWidth = (valid && state.started) ? 3 : 1;
-    ctx.stroke();
-
-    // Spoke word preview or highlight tag at outer edge (only when started!)
-    if (valid && state.started) {
-      ctx.save();
-      ctx.fillStyle = CONFIG.colors.wordHighlight;
-      ctx.font = 'bold 16px sans-serif';
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      const labelX = CONFIG.centerX + Math.cos(angle) * (CONFIG.ringRadii[2] + CONFIG.tileRadius + 28);
-      const labelY = CONFIG.centerY + Math.sin(angle) * (CONFIG.ringRadii[2] + CONFIG.tileRadius + 28);
-      ctx.fillText(word, labelX, labelY);
-      ctx.restore();
+    // Draw background stars / nebula subtle dots
+    ctx.fillStyle = "rgba(255,255,255,0.15)";
+    for (let i = 0; i < 40; i++) {
+        const sx = (i * 317) % width;
+        const sy = (i * 191) % height;
+        ctx.fillRect(sx, sy, 2, 2);
     }
-  }
 
-  // Draw Sun in center
-  ctx.save();
-  const sunGrad = ctx.createRadialGradient(CONFIG.centerX, CONFIG.centerY, 10, CONFIG.centerX, CONFIG.centerY, CONFIG.sunRadius);
-  sunGrad.addColorStop(0, '#fff5cc');
-  sunGrad.addColorStop(0.6, CONFIG.colors.sunCore);
-  sunGrad.addColorStop(1, 'rgba(255, 170, 51, 0)');
-  ctx.fillStyle = sunGrad;
-  ctx.beginPath();
-  ctx.arc(CONFIG.centerX, CONFIG.centerY, CONFIG.sunRadius * 1.3, 0, Math.PI * 2);
-  ctx.fill();
+    const cx = CONFIG.centerX;
+    const cy = CONFIG.centerY;
 
-  ctx.fillStyle = CONFIG.colors.sunCore;
-  ctx.beginPath();
-  ctx.arc(CONFIG.centerX, CONFIG.centerY, CONFIG.sunRadius, 0, Math.PI * 2);
-  ctx.fill();
-
-  // Sun face (cute eyes and smile)
-  ctx.fillStyle = CONFIG.colors.sunFace;
-  ctx.beginPath();
-  ctx.arc(CONFIG.centerX - 20, CONFIG.centerY - 10, 6, 0, Math.PI * 2);
-  ctx.arc(CONFIG.centerX + 20, CONFIG.centerY - 10, 6, 0, Math.PI * 2);
-  ctx.fill();
-
-  ctx.beginPath();
-  ctx.arc(CONFIG.centerX, CONFIG.centerY + 8, 22, 0, Math.PI);
-  ctx.lineWidth = 4;
-  ctx.strokeStyle = CONFIG.colors.sunFace;
-  ctx.stroke();
-  ctx.restore();
-
-  // Draw Rings & Tiles
-  for (let r = 0; r < 3; r++) {
-    const radius = CONFIG.ringRadii[r];
-    const isSelected = (state.activeRing === r);
-
-    // Ring track
-    ctx.beginPath();
-    ctx.arc(CONFIG.centerX, CONFIG.centerY, radius, 0, Math.PI * 2);
-    ctx.strokeStyle = isSelected ? CONFIG.colors.ringSelected : CONFIG.colors.ringBorder;
-    ctx.lineWidth = isSelected ? 3 : 2;
-    ctx.stroke();
-
-    // Tiles on ring
+    // 2. Spokes and Spoke Words (only when started and word valid)
     for (let i = 0; i < CONFIG.spokes; i++) {
-      const angle = (i * Math.PI * 2) / CONFIG.spokes - Math.PI / 2;
-      const tileX = CONFIG.centerX + Math.cos(angle) * radius;
-      const tileY = CONFIG.centerY + Math.sin(angle) * radius;
+        const angle = (i * 2 * Math.PI) / CONFIG.spokes - Math.PI / 2;
+        const innerRadius = CONFIG.ringRadii[0] - CONFIG.tileRadius - 5;
+        const outerRadius = CONFIG.ringRadii[2] + CONFIG.tileRadius + 15;
 
-      // Get letter from state
-      const tileIdx = (i - state.offsets[r] + CONFIG.spokes * 100) % CONFIG.spokes;
-      const letter = state.rings[r][tileIdx];
+        const x1 = cx + Math.cos(angle) * innerRadius;
+        const y1 = cy + Math.sin(angle) * innerRadius;
+        const x2 = cx + Math.cos(angle) * outerRadius;
+        const y2 = cy + Math.sin(angle) * outerRadius;
 
-      ctx.save();
-      ctx.beginPath();
-      ctx.arc(tileX, tileY, CONFIG.tileRadius, 0, Math.PI * 2);
-      ctx.fillStyle = CONFIG.colors.tileBg;
-      ctx.fill();
-      ctx.strokeStyle = isSelected ? CONFIG.colors.ringSelected : CONFIG.colors.ringBorder;
-      ctx.lineWidth = 2;
-      ctx.stroke();
+        // Check if spoke forms a valid word
+        const offset0 = state.offsets[0];
+        const offset1 = state.offsets[1];
+        const offset2 = state.offsets[2];
+        const w0 = state.rings[0][(i - offset0 + CONFIG.spokes) % CONFIG.spokes];
+        const w1 = state.rings[1][(i - offset1 + CONFIG.spokes) % CONFIG.spokes];
+        const w2 = state.rings[2][(i - offset2 + CONFIG.spokes) % CONFIG.spokes];
+        const spokeWord = w0 + w1 + w2;
+        const isValid = state.started && isWord(spokeWord);
 
-      ctx.fillStyle = isSelected ? CONFIG.colors.textMain : CONFIG.colors.tileText;
-      ctx.font = 'bold 22px sans-serif';
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillText(letter, tileX, tileY);
-      ctx.restore();
+        ctx.beginPath();
+        ctx.moveTo(cx, cy);
+        ctx.lineTo(x2, y2);
+        ctx.strokeStyle = isValid ? CONFIG.wordHighlight : "rgba(255, 255, 255, 0.08)";
+        ctx.lineWidth = isValid ? 3 : 1;
+        ctx.stroke();
+
+        // Draw word label at outer edge if valid and started
+        if (isValid) {
+            const labelX = cx + Math.cos(angle) * (outerRadius + 22);
+            const labelY = cy + Math.sin(angle) * (outerRadius + 22);
+            ctx.fillStyle = CONFIG.wordHighlight;
+            ctx.font = "bold 16px sans-serif";
+            ctx.textAlign = "center";
+            ctx.textBaseline = "middle";
+            ctx.fillText(spokeWord, labelX, labelY);
+        }
     }
-  }
 
-  // Draw HUD (Left sidebar / top banner)
-  drawHUD(ctx, state);
+    // 3. Sun (Sol) with face
+    const sunGrad = ctx.createRadialGradient(cx - 10, cy - 10, 5, cx, cy, CONFIG.sunRadius);
+    sunGrad.addColorStop(0, "#fff085");
+    sunGrad.addColorStop(0.5, CONFIG.sunCore);
+    sunGrad.addColorStop(1, "#f59e0b");
 
-  // Draw Screens if not started or paused or game over
-  if (!state.started) {
-    drawTitleScreen(ctx);
-  } else if (state.paused) {
-    drawPauseScreen(ctx);
-  } else if (state.gameOver) {
-    drawEndScreen(ctx, state);
-  }
-}
+    ctx.beginPath();
+    ctx.arc(cx, cy, CONFIG.sunRadius, 0, 2 * Math.PI);
+    ctx.fillStyle = sunGrad;
+    ctx.fill();
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = "#fbbf24";
+    ctx.stroke();
 
-function drawHUD(ctx, state) {
-  ctx.save();
-  // Top bar background panel
-  ctx.fillStyle = 'rgba(13, 15, 24, 0.85)';
-  ctx.fillRect(20, 20, 320, 220);
-  ctx.strokeStyle = CONFIG.colors.ringBorder;
-  ctx.lineWidth = 2;
-  ctx.strokeRect(20, 20, 320, 220);
+    // Sun face (eyes and smile)
+    ctx.fillStyle = "#1e293b";
+    // Left eye
+    ctx.beginPath();
+    ctx.arc(cx - 22, cy - 10, 7, 0, 2 * Math.PI);
+    ctx.fill();
+    // Right eye
+    ctx.beginPath();
+    ctx.arc(cx + 22, cy - 10, 7, 0, 2 * Math.PI);
+    ctx.fill();
+    // Smile
+    ctx.beginPath();
+    ctx.arc(cx, cy + 5, 22, 0, Math.PI, false);
+    ctx.lineWidth = 4;
+    ctx.strokeStyle = "#1e293b";
+    ctx.stroke();
 
-  ctx.fillStyle = CONFIG.colors.textMain;
-  ctx.font = 'bold 24px sans-serif';
-  ctx.fillText('WORD ORBIT', 40, 55);
+    // 4. Rings and Tiles
+    const ringNames = ["Ember", "Tide", "Moss"];
+    for (let r = 0; r < 3; r++) {
+        const radius = CONFIG.ringRadii[r];
+        const isSelected = (state.activeRing === r && state.started && !state.gameOver);
 
-  ctx.font = '16px sans-serif';
-  ctx.fillStyle = CONFIG.colors.textSub;
-  ctx.fillText(`SCORE:`, 40, 95);
-  ctx.fillStyle = CONFIG.colors.wordHighlight;
-  ctx.font = 'bold 22px sans-serif';
-  ctx.fillText(`${state.score}`, 120, 95);
+        // Ring Orbit circle
+        ctx.beginPath();
+        ctx.arc(cx, cy, radius, 0, 2 * Math.PI);
+        ctx.strokeStyle = isSelected ? CONFIG.ringSelected : "rgba(255, 255, 255, 0.15)";
+        ctx.lineWidth = isSelected ? 3 : 1.5;
+        if (isSelected) {
+            ctx.setLineDash([6, 4]);
+        } else {
+            ctx.setLineDash([]);
+        }
+        ctx.stroke();
+        ctx.setLineDash([]);
 
-  ctx.font = '16px sans-serif';
-  ctx.fillStyle = CONFIG.colors.textSub;
-  ctx.fillText(`TARGET:`, 40, 130);
-  ctx.fillStyle = CONFIG.colors.textMain;
-  ctx.font = 'bold 18px sans-serif';
-  ctx.fillText(`${state.target} (Lv ${state.level})`, 120, 130);
+        // Tiles
+        const offset = state.offsets[r];
+        for (let i = 0; i < CONFIG.spokes; i++) {
+            const angle = (i * 2 * Math.PI) / CONFIG.spokes - Math.PI / 2;
+            const tx = cx + Math.cos(angle) * radius;
+            const ty = cy + Math.sin(angle) * radius;
 
-  ctx.font = '16px sans-serif';
-  ctx.fillStyle = CONFIG.colors.textSub;
-  ctx.fillText(`TIME:`, 40, 165);
-  ctx.fillStyle = state.timer <= 10 ? CONFIG.colors.accent : CONFIG.colors.textMain;
-  ctx.font = 'bold 20px sans-serif';
-  const mins = Math.floor(state.timer / 60);
-  const secs = Math.floor(state.timer % 60);
-  ctx.fillText(`${mins}:${secs < 10 ? '0' : ''}${secs}`, 120, 165);
+            const letter = state.rings[r][(i - offset + CONFIG.spokes) % CONFIG.spokes];
 
-  ctx.font = '16px sans-serif';
-  ctx.fillStyle = CONFIG.colors.textSub;
-  ctx.fillText(`COMBO:`, 40, 200);
-  ctx.fillStyle = CONFIG.colors.success;
-  ctx.font = 'bold 20px sans-serif';
-  ctx.fillText(`x${state.combo}`, 120, 200);
+            ctx.beginPath();
+            ctx.arc(tx, ty, CONFIG.tileRadius, 0, 2 * Math.PI);
+            ctx.fillStyle = CONFIG.tileBg;
+            ctx.fill();
+            ctx.lineWidth = isSelected ? 2.5 : 1.5;
+            ctx.strokeStyle = isSelected ? CONFIG.ringSelected : CONFIG.textSub;
+            ctx.stroke();
 
-  // Right sidebar: Words Found List
-  ctx.fillStyle = 'rgba(13, 15, 24, 0.85)';
-  ctx.fillRect(CONFIG.width - 340, 20, 320, 360);
-  ctx.strokeStyle = CONFIG.colors.ringBorder;
-  ctx.strokeRect(CONFIG.width - 340, 20, 320, 360);
+            ctx.fillStyle = isSelected ? CONFIG.ringSelected : CONFIG.tileText;
+            ctx.font = "bold 20px sans-serif";
+            ctx.textAlign = "center";
+            ctx.textBaseline = "middle";
+            ctx.fillText(letter, tx, ty);
+        }
+    }
 
-  ctx.fillStyle = CONFIG.colors.textMain;
-  ctx.font = 'bold 18px sans-serif';
-  ctx.fillText('WORDS FOUND', CONFIG.width - 320, 55);
+    // 5. HUD Top-Left Panel (20, 20, 320x220)
+    ctx.fillStyle = "rgba(15, 23, 42, 0.85)";
+    ctx.strokeStyle = "rgba(255, 255, 255, 0.15)";
+    ctx.lineWidth = 2;
+    ctx.fillRect(20, 20, 320, 220);
+    ctx.strokeRect(20, 20, 320, 220);
 
-  ctx.font = '15px sans-serif';
-  let yPos = 90;
-  const list = state.wordsFound.slice(0, 10);
-  if (list.length === 0) {
-    ctx.fillStyle = CONFIG.colors.textSub;
-    ctx.fillText('Align rings to spell 3-letter words!', CONFIG.width - 320, yPos);
-  } else {
-    list.forEach((item, idx) => {
-      ctx.fillStyle = item.flare ? CONFIG.colors.flare : CONFIG.colors.success;
-      ctx.fillText(`${item.word}`, CONFIG.width - 320, yPos);
-      ctx.fillStyle = CONFIG.colors.textSub;
-      ctx.fillText(`t: ${Math.floor(item.time)}s ${item.flare ? '★ FLARE' : ''}`, CONFIG.width - 240, yPos);
-      yPos += 26;
-    });
-  }
+    ctx.fillStyle = CONFIG.wordHighlight;
+    ctx.font = "bold 22px sans-serif";
+    ctx.textAlign = "left";
+    ctx.textBaseline = "top";
+    ctx.fillText("WORD ORBIT", 40, 35);
 
-  // Active ring indicator at bottom center
-  ctx.fillStyle = 'rgba(13, 15, 24, 0.9)';
-  ctx.fillRect(CONFIG.centerX - 180, CONFIG.height - 60, 360, 45);
-  ctx.strokeStyle = CONFIG.colors.ringBorder;
-  ctx.strokeRect(CONFIG.centerX - 180, CONFIG.height - 60, 360, 45);
+    ctx.font = "16px sans-serif";
+    ctx.fillStyle = CONFIG.textMain;
+    ctx.fillText(`SCORE: ${state.score}`, 40, 75);
+    ctx.fillText(`TARGET: ${state.target} (Lv ${state.level})`, 40, 105);
 
-  ctx.fillStyle = CONFIG.colors.textMain;
-  ctx.font = 'bold 15px sans-serif';
-  ctx.textAlign = 'center';
-  ctx.fillText(`Active Ring: [${state.activeRing + 1}]  |  Arrows/Drag: Spin  |  Space: Shuffle`, CONFIG.centerX, CONFIG.height - 35);
-  ctx.textAlign = 'left';
+    const mins = Math.floor(state.timer / 60);
+    const secs = Math.floor(state.timer % 60);
+    const timeStr = `${mins}:${secs < 10 ? '0' : ''}${secs}`;
+    ctx.fillText(`TIME: ${timeStr}`, 40, 135);
 
-  ctx.restore();
-}
+    ctx.fillText(`COMBO: x${state.combo} (Best: x${state.bestCombo})`, 40, 165);
 
-function drawTitleScreen(ctx) {
-  ctx.save();
-  ctx.fillStyle = 'rgba(10, 12, 20, 0.62)';
-  ctx.fillRect(0, 0, CONFIG.width, CONFIG.height);
+    // Combo timer bar
+    if (state.combo > 1) {
+        const barWidth = 280;
+        const barHeight = 6;
+        const fill = (state.comboTimer / CONFIG.comboWindow) * barWidth;
+        ctx.fillStyle = "rgba(255,255,255,0.2)";
+        ctx.fillRect(40, 200, barWidth, barHeight);
+        ctx.fillStyle = CONFIG.wordHighlight;
+        ctx.fillRect(40, 200, Math.max(0, fill), barHeight);
+    }
 
-  ctx.textAlign = 'center';
-  ctx.fillStyle = CONFIG.colors.wordHighlight;
-  ctx.font = 'bold 52px sans-serif';
-  ctx.fillText('WORD ORBIT', CONFIG.centerX, 150);
+    // 6. HUD Top-Right Panel (940, 20, 320x360) - Words Found list
+    ctx.fillStyle = "rgba(15, 23, 42, 0.85)";
+    ctx.strokeStyle = "rgba(255, 255, 255, 0.15)";
+    ctx.fillRect(940, 20, 320, 360);
+    ctx.strokeRect(940, 20, 320, 360);
 
-  ctx.fillStyle = CONFIG.colors.textMain;
-  ctx.font = '22px sans-serif';
-  ctx.fillText('Spin the concentric star rings, align spokes, and spell 3-letter words!', CONFIG.centerX, 210);
+    ctx.fillStyle = CONFIG.wordHighlight;
+    ctx.font = "bold 18px sans-serif";
+    ctx.fillText("WORDS FOUND", 960, 35);
 
-  // How to play box
-  ctx.fillStyle = 'rgba(25, 30, 45, 0.9)';
-  ctx.fillRect(CONFIG.centerX - 350, 260, 700, 260);
-  ctx.strokeStyle = CONFIG.colors.ringBorder;
-  ctx.strokeRect(CONFIG.centerX - 350, 260, 700, 260);
+    ctx.font = "14px sans-serif";
+    ctx.fillStyle = CONFIG.textMain;
+    let listY = 70;
+    const maxShow = 12;
+    for (let i = 0; i < Math.min(state.wordsFound.length, maxShow); i++) {
+        const wf = state.wordsFound[i];
+        const flareTag = wf.flare ? " ★" : "";
+        ctx.fillText(`${wf.word}  (${wf.timeStr})${flareTag}`, 960, listY);
+        listY += 24;
+    }
 
-  ctx.fillStyle = CONFIG.colors.wordHighlight;
-  ctx.font = 'bold 20px sans-serif';
-  ctx.textAlign = 'center';
-  ctx.fillText('HOW TO PLAY', CONFIG.centerX, 295);
+    // 7. Bottom-Centre Bar
+    const activeName = ringNames[state.activeRing] || "Ember";
+    const barText = `Active Ring: [${state.activeRing + 1}] ${activeName} | Arrows/Drag: Spin | Space: Shuffle | M: Mute | P: Pause`;
+    ctx.fillStyle = "rgba(15, 23, 42, 0.9)";
+    ctx.fillRect(width / 2 - 380, height - 50, 760, 38);
+    ctx.strokeStyle = "rgba(255, 255, 255, 0.2)";
+    ctx.strokeRect(width / 2 - 380, height - 50, 760, 38);
 
-  ctx.fillStyle = CONFIG.colors.textSub;
-  ctx.font = '16px sans-serif';
-  ctx.textAlign = 'left';
-  const instructions = [
-    '• Up / Down / Click: Select inner, middle, or outer star ring.',
-    '• Left / Right / Drag: Rotate selected ring to align letters along spokes.',
-    '• Q / E / Drag: Spin ring smoothly to match English 3-letter words.',
-    '• Spacebar: Shuffle current ring tiles if stuck.',
-    '• Build combo multipliers and trigger Solar Flares for massive scores!'
-  ];
-  let y = 330;
-  instructions.forEach(line => {
-    ctx.fillText(line, CONFIG.centerX - 320, y);
-    y += 30;
-  });
+    ctx.fillStyle = CONFIG.textMain;
+    ctx.font = "bold 14px sans-serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(barText, width / 2, height - 31);
 
-  // Start button prompt
-  ctx.textAlign = 'center';
-  ctx.fillStyle = CONFIG.colors.success;
-  ctx.font = 'bold 24px sans-serif';
-  ctx.fillText('PRESS ENTER OR CLICK ANYWHERE TO START', CONFIG.centerX, 580);
-  ctx.restore();
-}
+    // 8. Title Screen Overlay
+    if (!state.started && !state.gameOver) {
+        ctx.fillStyle = "rgba(13, 15, 24, 0.78)";
+        ctx.fillRect(0, 0, width, height);
 
-function drawPauseScreen(ctx) {
-  ctx.save();
-  ctx.fillStyle = 'rgba(0, 0, 0, 0.75)';
-  ctx.fillRect(0, 0, CONFIG.width, CONFIG.height);
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillStyle = CONFIG.wordHighlight;
+        ctx.font = "bold 48px sans-serif";
+        ctx.fillText("WORD ORBIT", width / 2, 130);
 
-  ctx.textAlign = 'center';
-  ctx.fillStyle = CONFIG.colors.textMain;
-  ctx.font = 'bold 48px sans-serif';
-  ctx.fillText('GAME PAUSED', CONFIG.centerX, CONFIG.centerY - 20);
+        ctx.fillStyle = CONFIG.textMain;
+        ctx.font = "20px sans-serif";
+        ctx.fillText("Spin the concentric star rings, align spokes, and spell 3-letter words!", width / 2, 185);
 
-  ctx.fillStyle = CONFIG.colors.textSub;
-  ctx.font = '20px sans-serif';
-  ctx.fillText('Press P to Resume', CONFIG.centerX, CONFIG.centerY + 30);
-  ctx.restore();
-}
+        // How to play box
+        ctx.fillStyle = "rgba(15, 23, 42, 0.92)";
+        ctx.strokeStyle = "rgba(255, 215, 0, 0.4)";
+        ctx.lineWidth = 2;
+        ctx.fillRect(width / 2 - 420, 220, 840, 340);
+        ctx.strokeRect(width / 2 - 420, 220, 840, 340);
 
-function drawEndScreen(ctx, state) {
-  ctx.save();
-  ctx.fillStyle = 'rgba(10, 12, 20, 0.88)';
-  ctx.fillRect(0, 0, CONFIG.width, CONFIG.height);
+        ctx.fillStyle = CONFIG.wordHighlight;
+        ctx.font = "bold 20px sans-serif";
+        ctx.fillText("HOW TO PLAY", width / 2, 250);
 
-  ctx.textAlign = 'center';
-  ctx.fillStyle = CONFIG.colors.wordHighlight;
-  ctx.font = 'bold 48px sans-serif';
-  ctx.fillText('ROUND COMPLETE', CONFIG.centerX, 160);
+        const instructions = [
+            "Up / Down / Click: Select inner (Ember), middle (Tide), or outer (Moss) star ring.",
+            "Left / Right / Drag: Rotate selected ring to align letters along spokes.",
+            "Q / E / Drag: Spin ring smoothly to match English 3-letter words.",
+            "Spacebar: Shuffle current ring tiles if stuck.",
+            "Build combo multipliers and trigger Solar Flares for massive scores!"
+        ];
 
-  ctx.font = '28px sans-serif';
-  ctx.fillStyle = CONFIG.colors.wordHighlight;
-  ctx.fillText(`Score: ${state.score}`, CONFIG.centerX, 220);
+        ctx.fillStyle = CONFIG.textMain;
+        ctx.font = "16px sans-serif";
+        let instY = 295;
+        instructions.forEach((line) => {
+            ctx.fillText(line, width / 2, instY);
+            instY += 40;
+        });
 
-  ctx.fillStyle = CONFIG.colors.textSub;
-  ctx.font = '18px sans-serif';
-  ctx.fillText(`Best Combo: x${state.bestCombo}  |  Words Found: ${state.wordsFound.length}`, CONFIG.centerX, 270);
+        ctx.fillStyle = CONFIG.wordHighlight;
+        ctx.font = "bold 22px sans-serif";
+        ctx.fillText("PRESS ENTER OR CLICK ANYWHERE TO START", width / 2, 625);
+    }
 
-  let y = 350;
-  if (state.score >= state.target) {
-    ctx.fillStyle = CONFIG.colors.success;
-    ctx.font = 'bold 20px sans-serif';
-    ctx.fillText(`Target Beaten! (Lv ${state.level})`, CONFIG.centerX, 310);
-    y = 370;
-  }
+    // 9. Pause Screen Overlay
+    if (state.paused && state.started && !state.gameOver) {
+        ctx.fillStyle = "rgba(13, 15, 24, 0.85)";
+        ctx.fillRect(0, 0, width, height);
 
-  ctx.fillStyle = CONFIG.colors.success;
-  ctx.font = '18px sans-serif';
-  ctx.fillText('WORDS FOUND:', CONFIG.centerX, y);
-  const wordsStr = state.wordsFound.slice(0, 12).map(w => typeof w === 'string' ? w : w.word).join(' ');
-  ctx.fillText(wordsStr, CONFIG.centerX, y + 25);
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillStyle = CONFIG.wordHighlight;
+        ctx.font = "bold 44px sans-serif";
+        ctx.fillText("GAME PAUSED", width / 2, height / 2 - 30);
 
-  ctx.fillStyle = CONFIG.colors.success;
-  ctx.font = 'bold 22px sans-serif';
-  ctx.fillText('PRESS ENTER TO PLAY AGAIN', CONFIG.centerX, 520);
-  ctx.restore();
+        ctx.fillStyle = CONFIG.textMain;
+        ctx.font = "20px sans-serif";
+        ctx.fillText("Press P to Resume", width / 2, height / 2 + 30);
+    }
+
+    // 10. End Screen Overlay
+    if (state.gameOver) {
+        ctx.fillStyle = "rgba(13, 15, 24, 0.90)";
+        ctx.fillRect(0, 0, width, height);
+
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillStyle = CONFIG.wordHighlight;
+        ctx.font = "bold 44px sans-serif";
+        ctx.fillText("ROUND COMPLETE", width / 2, 90);
+
+        ctx.fillStyle = CONFIG.textMain;
+        ctx.font = "24px sans-serif";
+        ctx.fillText(`Score: ${state.score}`, width / 2, 145);
+        ctx.fillText(`Best Combo: x${state.bestCombo}  |  Words Found: ${state.wordsFound.length}`, width / 2, 185);
+
+        if (state.score >= state.target) {
+            ctx.fillStyle = CONFIG.success;
+            ctx.font = "bold 22px sans-serif";
+            ctx.fillText(`Target Beaten! (Lv ${state.level})`, width / 2, 225);
+        }
+
+        // Words found list box
+        ctx.fillStyle = "rgba(15, 23, 42, 0.92)";
+        ctx.strokeStyle = "rgba(255, 255, 255, 0.2)";
+        ctx.lineWidth = 2;
+        ctx.fillRect(width / 2 - 350, 255, 700, 310);
+        ctx.strokeRect(width / 2 - 350, 255, 700, 310);
+
+        ctx.fillStyle = CONFIG.wordHighlight;
+        ctx.font = "bold 18px sans-serif";
+        ctx.fillText("WORDS FOUND:", width / 2, 285);
+
+        ctx.fillStyle = CONFIG.textMain;
+        ctx.font = "16px sans-serif";
+        const wordListStr = state.wordsFound.map(wf => wf.word).join(", ") || "None";
+        // Wrap words nicely or show them
+        const maxCharsPerLine = 60;
+        let line = "";
+        let lineY = 325;
+        const wordsArr = state.wordsFound.map(wf => wf.word);
+        let currentLineWords = [];
+        for (let i = 0; i < wordsArr.length; i++) {
+            currentLineWords.push(wordsArr[i]);
+            if (currentLineWords.join(", ").length > 55 || i === wordsArr.length - 1) {
+                ctx.fillText(currentLineWords.join(", "), width / 2, lineY);
+                lineY += 30;
+                currentLineWords = [];
+            }
+        }
+        if (wordsArr.length === 0) {
+            ctx.fillText("No words found", width / 2, 325);
+        }
+
+        ctx.fillStyle = CONFIG.wordHighlight;
+        ctx.font = "bold 24px sans-serif";
+        ctx.fillText("PRESS ENTER TO PLAY AGAIN", width / 2, 630);
+    }
 }
