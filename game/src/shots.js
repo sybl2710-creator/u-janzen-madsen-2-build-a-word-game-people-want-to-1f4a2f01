@@ -15,7 +15,7 @@ export function stageShot(name, state) {
     state.paused = false;
     state.gameOver = false;
     state.score = 42;
-    state.timer = 47; // 0:47
+    state.timer = 47;
     state.combo = 3;
     state.level = 1;
     state.target = 100;
@@ -24,8 +24,6 @@ export function stageShot(name, state) {
       { word: 'SKY', time: 70, flare: false },
       { word: 'CAT', time: 82, flare: false }
     ];
-    // Force set spoke 0 to spell 'SUN' for visual demo
-    // Ring 0 at spoke 0 -> 'S', Ring 1 -> 'U', Ring 2 -> 'N'
     state.rings[0][0] = 'S';
     state.rings[1][0] = 'U';
     state.rings[2][0] = 'N';

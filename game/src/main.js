@@ -19,16 +19,25 @@ window.addEventListener('DOMContentLoaded', () => {
   const rng = createRNG(seed);
   const state = createGameModelState(rng);
 
-  // Callbacks for sound and announcements
+  // Load best score from localStorage
+  let bestScore = 0;
+  try {
+    const saved = localStorage.getItem('wordOrbitBestScore');
+    if (saved) bestScore = parseInt(saved, 10) || 0;
+  } catch (e) {}
+  state.bestScore = bestScore;
+
   const callbacks = {
     onStart: () => {
-      if (statusEl) statusEl.textContent = 'Game started. Rotate rings to spell words.';
+      state.started = true;
+      if (statusEl) statusEl.textContent = 'Game started. Rotate rings to spell words along spokes.';
     },
     onRestart: () => {
       const newRng = createRNG(Date.now());
       Object.assign(state, createGameModelState(newRng));
       state.started = true;
-      if (statusEl) statusEl.textContent = 'New game started.';
+      state.bestScore = bestScore;
+      if (statusEl) statusEl.textContent = 'New round started.';
     }
   };
 
@@ -40,18 +49,37 @@ window.addEventListener('DOMContentLoaded', () => {
 
   let lastTime = performance.now();
   let frameCount = 0;
+  let lastSecondCheck = 0;
 
   function gameLoop(time) {
     const dt = Math.min((time - lastTime) / 1000, 0.1);
     lastTime = time;
 
+    // Check timer tick sound
+    const prevTimer = state.timer;
+    
     // Update game state
     updateGameState(state, dt, rng, (word, isFlare, points) => {
       playWordChime(isFlare);
+      if (state.score > state.bestScore) {
+        state.bestScore = state.score;
+        try {
+          localStorage.setItem('wordOrbitBestScore', state.bestScore.toString());
+        } catch (e) {}
+      }
       if (statusEl) {
-        statusEl.textContent = `Scored word: ${word}! +${points} points`;
+        statusEl.textContent = `Scored word ${word}! ${isFlare ? 'Solar Flare! ' : ''}+${points} points. Score: ${state.score}`;
       }
     });
+
+    if (state.started && !state.paused && !state.gameOver) {
+      if (Math.floor(prevTimer) > Math.floor(state.timer) && state.timer <= 10 && state.timer > 0) {
+        playTickSound();
+      }
+      if (state.gameOver && statusEl) {
+        statusEl.textContent = `Round over! Final score: ${state.score}. Press Enter to play again.`;
+      }
+    }
 
     // Render game
     renderGame(ctx, state);

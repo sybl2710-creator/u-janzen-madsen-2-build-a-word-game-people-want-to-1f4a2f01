@@ -22,12 +22,12 @@ export function renderGame(ctx, state) {
     ctx.beginPath();
     ctx.moveTo(CONFIG.centerX, CONFIG.centerY);
     ctx.lineTo(x2, y2);
-    ctx.strokeStyle = valid ? CONFIG.colors.spokeActive : CONFIG.colors.spokeLine;
-    ctx.lineWidth = valid ? 3 : 1;
+    ctx.strokeStyle = (valid && state.started) ? CONFIG.colors.spokeActive : CONFIG.colors.spokeLine;
+    ctx.lineWidth = (valid && state.started) ? 3 : 1;
     ctx.stroke();
 
-    // Spoke word preview or highlight tag at outer edge
-    if (valid) {
+    // Spoke word preview or highlight tag at outer edge (only when started!)
+    if (valid && state.started) {
       ctx.save();
       ctx.fillStyle = CONFIG.colors.wordHighlight;
       ctx.font = 'bold 16px sans-serif';
